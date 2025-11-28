@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>MiniTube</title>
+<style>
+body { font-family: Arial; padding: 20px; }
+.page { display:none; }
+button { padding:10px; margin:5px; }
+.video { margin:10px 0; }
+</style>
+</head>
+<body>
+
+<script>
+// CHANGE THIS TO YOUR REAL REPLIT SERVER URL
+const SERVER = "https://a8cfb3a2-c9ff-4ca8-b86b-3f6656acdc96-00-127epvo6g4ncg.spock.replit.dev/";
+</script>
+
+<h1>MiniTube</h1>
+
+<div id="home" class="page">
+    <button onclick="showUpload()">Upload</button>
+    <select id="sort" onchange="loadVideos()">
+        <option value="new">Newest</option>
+        <option value="old">Oldest</option>
+        <option value="views">Most Views</option>
+    </select>
+    <h2>Videos</h2>
+    <div id="videos"></div>
+</div>
+
+<div id="upload" class="page">
+    <h2>Upload Video</h2>
+    <form id="uploadForm" onsubmit="uploadVideo(event)">
+        <input name="title" placeholder="Title" required><br><br>
+        <textarea name="description" placeholder="Description"></textarea><br><br>
+        <input type="file" name="video" accept="video/*" required><br><br>
+        <button type="submit">Upload</button>
+    </form>
+    <button onclick="home()">Back</button>
+</div>
+
+<div id="watch" class="page">
+    <h2 id="w-title"></h2>
+    <video id="w-video" width="500" controls></video>
+    <p id="w-desc"></p>
+    <p id="w-views"></p>
+
+    <h3>Comments</h3>
+    <div id="w-comments"></div>
+
+    <form id="commentForm" onsubmit="postComment(event)">
+        <input id="c-text" placeholder="Comment..." required>
+        <button>Post</button>
+    </form>
+
+    <button onclick="home()">Back</button>
+</div>
+
+<script>
+
+let currentVideo = null;
+
+function show(x) {
+    document.querySelectorAll('.page').forEach(p=>p.style.display="none");
+    document.getElementById(x).style.display="block";
+}
+
+function home() {
+    show("home");
+    loadVideos();
+}
+
+function showUpload() {
+    show("upload");
+}
+
+async function loadVideos() {
+    show("home");
+    let r = await fetch(SERVER + "/videos");
+    let db = await r.json();
+
+    let vids = db.videos;
+    let sort = document.getElementById("sort").value;
+
+    if(sort=="new") vids.sort((a,b)=>b.date.localeCompare(a.date));
+    if(sort=="old") vids.sort((a,b)=>a.date.localeCompare(b.date));
+    if(sort=="views") vids.sort((a,b)=>b.views-a.views);
+
+    let html = "";
+    vids.forEach(v=>{
+        html += `
+        <div class="video">
+            <b>${v.title}</b> (${v.views} views)<br>
+            <video width="200" src="${SERVER}/uploads/${v.filename}"></video><br>
+            <button onclick="watch(${v.id})">Watch</button>
+        </div>`;
+    });
+
+    document.getElementById("videos").innerHTML = html;
+}
+
+async function uploadVideo(e) {
+    e.preventDefault();
+    let data = new FormData(document.getElementById("uploadForm"));
+    await fetch(SERVER + "/upload", { method:"POST", body:data });
+    home();
+}
+
+async function watch(id) {
+    let r = await fetch(SERVER + "/video/" + id);
+    let v = await r.json();
+
+    currentVideo = id;
+
+    document.getElementById("w-title").innerText = v.title;
+    document.getElementById("w-video").src = SERVER + "/uploads/" + v.filename;
+    document.getElementById("w-desc").innerText = v.description;
+    document.getElementById("w-views").innerText = v.views + " views";
+
+    document.getElementById("w-comments").innerHTML =
+        v.comments.map(c=>`<div>- ${c}</div>`).join("");
+
+    show("watch");
+}
+
+async function postComment(e) {
+    e.preventDefault();
+    let text = document.getElementById("c-text").value;
+    let data = new FormData();
+    data.append("text", text);
+
+    await fetch(SERVER + "/comment/" + currentVideo, {
+        method:"POST",
+        body:data
+    });
+
+    watch(currentVideo);
+}
+
+home();
+</script>
+
+</body>
+</html>
